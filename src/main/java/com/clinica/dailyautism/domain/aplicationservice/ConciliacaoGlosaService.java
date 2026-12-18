@@ -496,7 +496,8 @@ public class ConciliacaoGlosaService {
             if (!exatos.isEmpty() && somaAtual + somaRestante[idx] < alvo - tol) {
                 return;
             }
-            if (exatos.isEmpty() && somaAtual + somaRestante[idx] + menorDistancia < alvo) {
+            if (exatos.isEmpty() && menorDistancia < Long.MAX_VALUE
+                    && (alvo - (somaAtual + somaRestante[idx])) > menorDistancia) {
                 return;
             }
 
