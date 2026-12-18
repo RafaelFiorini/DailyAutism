@@ -58,6 +58,7 @@ export default function TabelaPrecosTab({
   const [prazoPlanoId, setPrazoPlanoId] = useState('');
   const [diaCorteEnvio, setDiaCorteEnvio] = useState('5');
   const [prazoPagamentoDias, setPrazoPagamentoDias] = useState('30');
+  const [percentualRetencaoPadrao, setPercentualRetencaoPadrao] = useState('');
   const [savingPrazo, setSavingPrazo] = useState(false);
 
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -145,6 +146,7 @@ export default function TabelaPrecosTab({
         idPlanoSaude: prazoPlanoId,
         diaCorteEnvio: diaCorteEnvio ? Number(diaCorteEnvio) : undefined,
         prazoPagamentoDias: prazoPagamentoDias ? Number(prazoPagamentoDias) : 30,
+        percentualRetencaoPadrao: percentualRetencaoPadrao !== '' ? Number(percentualRetencaoPadrao) : null,
       });
       setFeedback({ type: 'ok', text: 'Prazos do convênio atualizados.' });
       onRefresh();
@@ -497,12 +499,23 @@ export default function TabelaPrecosTab({
         </div>
 
         {canManage && clinicaId && (
-          <form onSubmit={handleSalvarPrazo} className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
+          <form onSubmit={handleSalvarPrazo} className="grid grid-cols-1 md:grid-cols-5 gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
             <div>
               <label className="block text-[11px] font-medium text-gray-600 mb-1">Convênio</label>
               <select
                 value={prazoPlanoId}
-                onChange={(e) => setPrazoPlanoId(e.target.value)}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setPrazoPlanoId(id);
+                  const existente = prazosConvenios.find((p) => p.idPlanoSaude === id);
+                  if (existente) {
+                    setDiaCorteEnvio(existente.diaCorteEnvio ? String(existente.diaCorteEnvio) : '');
+                    setPrazoPagamentoDias(String(existente.prazoPagamentoDias ?? 30));
+                    setPercentualRetencaoPadrao(
+                      existente.percentualRetencaoPadrao != null ? String(existente.percentualRetencaoPadrao) : ''
+                    );
+                  }
+                }}
                 required
                 className="w-full px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white"
               >
@@ -536,6 +549,19 @@ export default function TabelaPrecosTab({
                 className="w-full px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white"
               />
             </div>
+            <div>
+              <label className="block text-[11px] font-medium text-gray-600 mb-1">Retenção Impostos (%)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="50"
+                placeholder="Ex: 6.15"
+                value={percentualRetencaoPadrao}
+                onChange={(e) => setPercentualRetencaoPadrao(e.target.value)}
+                className="w-full px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white"
+              />
+            </div>
             <div className="flex items-end">
               <button
                 type="submit"
@@ -554,14 +580,19 @@ export default function TabelaPrecosTab({
         ) : (
           <div className="divide-y divide-gray-100">
             {prazosConvenios.map((p) => (
-              <div key={p.idClinicaPlanoSaude} className="py-2 flex items-center justify-between text-xs">
+              <div key={p.idClinicaPlanoSaude} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
                   <span className="font-semibold text-gray-800">{p.nomePlano}</span>
                   {p.operadora ? <span className="text-gray-400 ml-1.5">({p.operadora})</span> : null}
                 </div>
-                <div className="flex items-center gap-4 text-gray-600">
+                <div className="flex flex-wrap items-center gap-4 text-gray-600">
                   <span>{p.diaCorteEnvio ? `Envio até dia ${p.diaCorteEnvio}` : 'Sem dia de corte'}</span>
                   <span className="font-semibold text-purple-700">Recebe em {p.prazoPagamentoDias} dias</span>
+                  {p.percentualRetencaoPadrao != null && p.percentualRetencaoPadrao > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-medium">
+                      Retenção: {p.percentualRetencaoPadrao.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%
+                    </span>
+                  )}
                 </div>
               </div>
             ))}

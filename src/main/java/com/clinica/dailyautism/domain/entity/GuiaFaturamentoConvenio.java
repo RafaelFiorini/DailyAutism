@@ -100,6 +100,26 @@ public class GuiaFaturamentoConvenio extends BaseEntity {
 
     private LocalDate dataPagamento;
 
+    @Column(precision = 12, scale = 2)
+    private BigDecimal valorPago;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal valorImpostoRetido;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal valorGlosado;
+
+    @Column(length = 500)
+    private String motivoGlosa;
+
+    @Column(length = 20)
+    private String codigoGlosaAns;
+
+    private LocalDate dataRecursoGlosa;
+
+    @Column(length = 60)
+    private String protocoloLoteEnvio;
+
     @Column(length = 255)
     private String caminhoPdf;
 

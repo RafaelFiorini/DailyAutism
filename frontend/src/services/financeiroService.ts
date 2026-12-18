@@ -1,11 +1,13 @@
 import api from './api';
 import type {
+  BorderoEnvio,
   ClinicaPlanoPrazo,
   ContratoParticular,
   EnviarLoteGuiasInput,
   GerarGuiaFaturamentoInput,
   GuiaFaturamento,
   PacoteParticular,
+  RegistrarGlosaGuiaInput,
   ResultadoLoteGuias,
   SaveClinicaPlanoPrazoInput,
   SaveContratoParticularInput,
@@ -181,6 +183,24 @@ export const financeiroService = {
       '/financeiro/guias-convenio/lote/enviar',
       input
     );
+    return data;
+  },
+
+  async registrarGlosaGuia(id: string, input: RegistrarGlosaGuiaInput): Promise<GuiaFaturamento> {
+    const { data } = await api.patch<GuiaFaturamento>(
+      `/financeiro/guias-convenio/${id}/glosa`,
+      input
+    );
+    return data;
+  },
+
+  async listBorderos(params?: {
+    clinicaId?: string;
+    planoSaudeId?: string;
+  }): Promise<BorderoEnvio[]> {
+    const { data } = await api.get<BorderoEnvio[]>('/financeiro/guias-convenio/borderos', {
+      params,
+    });
     return data;
   },
 

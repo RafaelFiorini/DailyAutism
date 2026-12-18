@@ -295,6 +295,10 @@ public class FaturamentoConvenioService {
                 .orElse(30);
 
         LocalDate previsaoPagamento = dataEnvio.plusDays(prazoDias);
+        String protocoloLote = "BORD-"
+                + dataEnvio.format(DateTimeFormatter.BASIC_ISO_DATE)
+                + "-"
+                + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         BigDecimal valorTotalLote = BigDecimal.ZERO;
         List<String> idsEnviados = new ArrayList<>();
 
@@ -302,6 +306,7 @@ public class FaturamentoConvenioService {
             g.setStatus(StatusGuiaFaturamento.ENVIADA_CONVENIO);
             g.setDataEnvioConvenio(dataEnvio);
             g.setDataPrevisaoPagamento(previsaoPagamento);
+            g.setProtocoloLoteEnvio(protocoloLote);
             if (g.getValorTotal() != null) {
                 valorTotalLote = valorTotalLote.add(g.getValorTotal());
             }
@@ -313,6 +318,7 @@ public class FaturamentoConvenioService {
         return ResultadoLoteGuiasDTO.builder()
                 .idPlanoSaude(plano.getIdPlanoSaude())
                 .nomePlano(plano.getNomePlano())
+                .protocoloLoteEnvio(protocoloLote)
                 .quantidadeGuias(guiasAssinadas.size())
                 .valorTotal(valorTotalLote)
                 .dataEnvio(dataEnvio)
@@ -330,12 +336,180 @@ public class FaturamentoConvenioService {
     ) {
         GuiaFaturamentoConvenio guia = carregarGuiaComAcessoClinica(idGuia, emailUsuario);
         if (guia.getStatus() != StatusGuiaFaturamento.ENVIADA_CONVENIO
-                && guia.getStatus() != StatusGuiaFaturamento.ASSINADA) {
-            throw new IllegalStateException("Apenas guias enviadas ou assinadas podem ser baixadas como pagas.");
+                && guia.getStatus() != StatusGuiaFaturamento.ASSINADA
+                && guia.getStatus() != StatusGuiaFaturamento.GLOSADA
+                && guia.getStatus() != StatusGuiaFaturamento.PAGA_PARCIALMENTE
+                && guia.getStatus() != StatusGuiaFaturamento.EM_RECURSO_GLOSA) {
+            throw new IllegalStateException("Apenas guias enviadas, assinadas ou em glosa/recurso podem ser baixadas como pagas.");
         }
+        BigDecimal valorTotal = guia.getValorTotal() != null ? guia.getValorTotal() : BigDecimal.ZERO;
+        BigDecimal imposto = (dto != null && dto.getValorImpostoRetido() != null) ? dto.getValorImpostoRetido() : BigDecimal.ZERO;
+        BigDecimal valorPago = (dto != null && dto.getValorPago() != null)
+                ? dto.getValorPago()
+                : valorTotal.subtract(imposto).max(BigDecimal.ZERO);
+
         guia.setStatus(StatusGuiaFaturamento.PAGA);
         guia.setDataPagamento(dto != null && dto.getDataPagamento() != null ? dto.getDataPagamento() : LocalDate.now());
+        guia.setValorPago(valorPago);
+        guia.setValorImpostoRetido(imposto);
+        guia.setValorGlosado(BigDecimal.ZERO);
         return guiaRepository.save(guia);
+    }
+
+    @Transactional
+    public GuiaFaturamentoConvenio registrarGlosaOuRecurso(
+            String idGuia,
+            RegistrarGlosaGuiaDTO dto,
+            String emailUsuario
+    ) {
+        if (dto == null || dto.getStatus() == null) {
+            throw new IllegalArgumentException("Status de glosa/recurso é obrigatório.");
+        }
+        StatusGuiaFaturamento novoStatus = dto.getStatus();
+        if (novoStatus != StatusGuiaFaturamento.GLOSADA
+                && novoStatus != StatusGuiaFaturamento.PAGA_PARCIALMENTE
+                && novoStatus != StatusGuiaFaturamento.EM_RECURSO_GLOSA) {
+            throw new IllegalArgumentException("Status inválido para glosa/recurso: " + novoStatus);
+        }
+
+        GuiaFaturamentoConvenio guia = carregarGuiaComAcessoClinica(idGuia, emailUsuario);
+        if (guia.getStatus() == StatusGuiaFaturamento.RASCUNHO
+                || guia.getStatus() == StatusGuiaFaturamento.AGUARDANDO_ASSINATURA
+                || guia.getStatus() == StatusGuiaFaturamento.CANCELADA) {
+            throw new IllegalStateException("Não é possível registrar glosa em guia que não foi enviada ao convênio.");
+        }
+
+        BigDecimal valorTotal = guia.getValorTotal() != null ? guia.getValorTotal() : BigDecimal.ZERO;
+        BigDecimal imposto = dto.getValorImpostoRetido() != null ? dto.getValorImpostoRetido() : BigDecimal.ZERO;
+        BigDecimal pago;
+        BigDecimal glosado;
+
+        if (novoStatus == StatusGuiaFaturamento.GLOSADA) {
+            pago = dto.getValorPago() != null ? dto.getValorPago() : BigDecimal.ZERO;
+            glosado = dto.getValorGlosado() != null
+                    ? dto.getValorGlosado()
+                    : valorTotal.subtract(pago).subtract(imposto).max(BigDecimal.ZERO);
+        } else if (novoStatus == StatusGuiaFaturamento.PAGA_PARCIALMENTE) {
+            pago = dto.getValorPago() != null ? dto.getValorPago() : BigDecimal.ZERO;
+            glosado = dto.getValorGlosado() != null
+                    ? dto.getValorGlosado()
+                    : valorTotal.subtract(pago).subtract(imposto).max(BigDecimal.ZERO);
+            guia.setDataPagamento(dto.getDataPagamento() != null ? dto.getDataPagamento() : LocalDate.now());
+        } else {
+            // EM_RECURSO_GLOSA: preserva valores existentes caso não sejam reenviados
+            pago = dto.getValorPago() != null ? dto.getValorPago() : (guia.getValorPago() != null ? guia.getValorPago() : BigDecimal.ZERO);
+            glosado = dto.getValorGlosado() != null
+                    ? dto.getValorGlosado()
+                    : (guia.getValorGlosado() != null ? guia.getValorGlosado() : valorTotal.subtract(pago).subtract(imposto).max(BigDecimal.ZERO));
+            guia.setDataRecursoGlosa(dto.getDataRecursoGlosa() != null ? dto.getDataRecursoGlosa() : LocalDate.now());
+        }
+
+        guia.setStatus(novoStatus);
+        guia.setValorPago(pago);
+        guia.setValorImpostoRetido(imposto);
+        guia.setValorGlosado(glosado);
+        if (dto.getMotivoGlosa() != null) {
+            guia.setMotivoGlosa(dto.getMotivoGlosa().trim());
+        }
+        if (dto.getCodigoGlosaAns() != null) {
+            guia.setCodigoGlosaAns(dto.getCodigoGlosaAns().trim());
+        }
+        return guiaRepository.save(guia);
+    }
+
+    public List<BorderoEnvioDTO> listarBorderos(
+            String clinicaId,
+            String planoSaudeId,
+            String emailUsuario
+    ) {
+        List<GuiaFaturamentoConvenio> todas = listarGuias(clinicaId, null, emailUsuario);
+
+        List<GuiaFaturamentoConvenio> enviadas = todas.stream()
+                .filter(g -> g.getStatus() == StatusGuiaFaturamento.ENVIADA_CONVENIO
+                        || g.getStatus() == StatusGuiaFaturamento.PAGA
+                        || g.getStatus() == StatusGuiaFaturamento.PAGA_PARCIALMENTE
+                        || g.getStatus() == StatusGuiaFaturamento.GLOSADA
+                        || g.getStatus() == StatusGuiaFaturamento.EM_RECURSO_GLOSA)
+                .filter(g -> planoSaudeId == null || planoSaudeId.isBlank()
+                        || (g.getPlanoSaude() != null && planoSaudeId.equals(g.getPlanoSaude().getIdPlanoSaude())))
+                .toList();
+
+        Map<String, List<GuiaFaturamentoConvenio>> grupos = new LinkedHashMap<>();
+        for (GuiaFaturamentoConvenio g : enviadas) {
+            String idClin = g.getClinica() != null ? g.getClinica().getIdClinica() : "SEM_CLINICA";
+            String idPlano = g.getPlanoSaude() != null ? g.getPlanoSaude().getIdPlanoSaude() : "SEM_PLANO";
+            String chaveLote = (g.getProtocoloLoteEnvio() != null && !g.getProtocoloLoteEnvio().isBlank())
+                    ? g.getProtocoloLoteEnvio()
+                    : (g.getDataEnvioConvenio() != null ? g.getDataEnvioConvenio().toString() : "SEM_DATA");
+            String chave = idClin + "|" + idPlano + "|" + chaveLote;
+            grupos.computeIfAbsent(chave, k -> new ArrayList<>()).add(g);
+        }
+
+        List<BorderoEnvioDTO> resultado = new ArrayList<>();
+        for (Map.Entry<String, List<GuiaFaturamentoConvenio>> entry : grupos.entrySet()) {
+            List<GuiaFaturamentoConvenio> lista = entry.getValue();
+            GuiaFaturamentoConvenio ref = lista.get(0);
+            String idClin = ref.getClinica() != null ? ref.getClinica().getIdClinica() : null;
+            String idPlano = ref.getPlanoSaude() != null ? ref.getPlanoSaude().getIdPlanoSaude() : null;
+            String nomePlano = ref.getPlanoSaude() != null ? ref.getPlanoSaude().getNomePlano() : "Convênio";
+
+            BigDecimal retencaoPadrao = (idClin != null && idPlano != null)
+                    ? clinicaPlanoSaudeRepository.findByClinicaIdClinicaAndPlanoSaudeIdPlanoSaude(idClin, idPlano)
+                            .map(ClinicaPlanoSaude::getPercentualRetencaoPadrao)
+                            .orElse(null)
+                    : null;
+
+            BigDecimal totalEnviado = BigDecimal.ZERO;
+            BigDecimal totalPago = BigDecimal.ZERO;
+            BigDecimal totalImposto = BigDecimal.ZERO;
+            BigDecimal totalGlosado = BigDecimal.ZERO;
+            int pendentes = 0;
+            int pagas = 0;
+            int glosadas = 0;
+
+            for (GuiaFaturamentoConvenio g : lista) {
+                if (g.getValorTotal() != null) totalEnviado = totalEnviado.add(g.getValorTotal());
+                if (g.getValorPago() != null) {
+                    totalPago = totalPago.add(g.getValorPago());
+                } else if (g.getStatus() == StatusGuiaFaturamento.PAGA && g.getValorTotal() != null) {
+                    totalPago = totalPago.add(g.getValorTotal());
+                }
+                if (g.getValorImpostoRetido() != null) totalImposto = totalImposto.add(g.getValorImpostoRetido());
+                if (g.getValorGlosado() != null) totalGlosado = totalGlosado.add(g.getValorGlosado());
+
+                if (g.getStatus() == StatusGuiaFaturamento.ENVIADA_CONVENIO) pendentes++;
+                else if (g.getStatus() == StatusGuiaFaturamento.PAGA) pagas++;
+                else if (g.getStatus() == StatusGuiaFaturamento.GLOSADA
+                        || g.getStatus() == StatusGuiaFaturamento.PAGA_PARCIALMENTE
+                        || g.getStatus() == StatusGuiaFaturamento.EM_RECURSO_GLOSA) glosadas++;
+            }
+
+            resultado.add(BorderoEnvioDTO.builder()
+                    .chaveBordero(entry.getKey())
+                    .protocoloLoteEnvio(ref.getProtocoloLoteEnvio())
+                    .idClinica(idClin)
+                    .idPlanoSaude(idPlano)
+                    .nomePlanoSaude(nomePlano)
+                    .dataEnvioConvenio(ref.getDataEnvioConvenio())
+                    .dataPrevisaoPagamento(ref.getDataPrevisaoPagamento())
+                    .percentualRetencaoPadrao(retencaoPadrao)
+                    .quantidadeGuias(lista.size())
+                    .quantidadePendentes(pendentes)
+                    .quantidadePagas(pagas)
+                    .quantidadeGlosadas(glosadas)
+                    .valorTotalEnviado(totalEnviado)
+                    .valorTotalPago(totalPago)
+                    .valorTotalImpostoRetido(totalImposto)
+                    .valorTotalGlosado(totalGlosado)
+                    .guias(lista.stream().map(GuiaFaturamentoDTO::create).toList())
+                    .build());
+        }
+
+        resultado.sort(Comparator.comparing(
+                BorderoEnvioDTO::getDataEnvioConvenio,
+                Comparator.nullsLast(Comparator.reverseOrder())
+        ));
+        return resultado;
     }
 
     @Transactional

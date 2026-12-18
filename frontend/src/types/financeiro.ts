@@ -63,6 +63,7 @@ export interface ClinicaPlanoPrazo {
   operadora?: string | null;
   diaCorteEnvio?: number | null;
   prazoPagamentoDias: number;
+  percentualRetencaoPadrao?: number | null;
 }
 
 export interface SaveClinicaPlanoPrazoInput {
@@ -70,6 +71,7 @@ export interface SaveClinicaPlanoPrazoInput {
   idPlanoSaude: string;
   diaCorteEnvio?: number;
   prazoPagamentoDias?: number;
+  percentualRetencaoPadrao?: number | null;
 }
 
 export interface MovimentacaoContrato {
@@ -144,6 +146,9 @@ export type StatusGuiaFaturamento =
   | 'ASSINADA'
   | 'ENVIADA_CONVENIO'
   | 'PAGA'
+  | 'PAGA_PARCIALMENTE'
+  | 'GLOSADA'
+  | 'EM_RECURSO_GLOSA'
   | 'CANCELADA';
 
 export type ProvedorAssinatura = 'INTERNO_DAILYAUTISM' | 'GOV_BR';
@@ -196,8 +201,46 @@ export interface GuiaFaturamento {
   dataEnvioConvenio?: string | null;
   dataPrevisaoPagamento?: string | null;
   dataPagamento?: string | null;
+  valorPago?: number | null;
+  valorImpostoRetido?: number | null;
+  valorGlosado?: number | null;
+  motivoGlosa?: string | null;
+  codigoGlosaAns?: string | null;
+  dataRecursoGlosa?: string | null;
+  protocoloLoteEnvio?: string | null;
   observacoes?: string | null;
   itens: GuiaFaturamentoItem[];
+}
+
+export interface RegistrarGlosaGuiaInput {
+  status: 'GLOSADA' | 'PAGA_PARCIALMENTE' | 'EM_RECURSO_GLOSA';
+  valorPago?: number;
+  valorImpostoRetido?: number;
+  valorGlosado?: number;
+  motivoGlosa?: string;
+  codigoGlosaAns?: string;
+  dataRecursoGlosa?: string;
+  dataPagamento?: string;
+}
+
+export interface BorderoEnvio {
+  chaveBordero: string;
+  protocoloLoteEnvio?: string | null;
+  idClinica?: string | null;
+  idPlanoSaude?: string | null;
+  nomePlanoSaude: string;
+  dataEnvioConvenio?: string | null;
+  dataPrevisaoPagamento?: string | null;
+  percentualRetencaoPadrao?: number | null;
+  quantidadeGuias: number;
+  quantidadePendentes: number;
+  quantidadePagas: number;
+  quantidadeGlosadas: number;
+  valorTotalEnviado: number;
+  valorTotalPago: number;
+  valorTotalImpostoRetido: number;
+  valorTotalGlosado: number;
+  guias: GuiaFaturamento[];
 }
 
 export interface GerarGuiaFaturamentoInput {
@@ -222,6 +265,7 @@ export interface EnviarLoteGuiasInput {
 export interface ResultadoLoteGuias {
   idPlanoSaude: string;
   nomePlano: string;
+  protocoloLoteEnvio?: string | null;
   quantidadeGuias: number;
   valorTotal: number;
   dataEnvio: string;

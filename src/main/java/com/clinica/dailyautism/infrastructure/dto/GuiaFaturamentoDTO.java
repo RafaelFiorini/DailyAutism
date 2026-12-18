@@ -47,6 +47,13 @@ public class GuiaFaturamentoDTO {
     private LocalDate dataEnvioConvenio;
     private LocalDate dataPrevisaoPagamento;
     private LocalDate dataPagamento;
+    private BigDecimal valorPago;
+    private BigDecimal valorImpostoRetido;
+    private BigDecimal valorGlosado;
+    private String motivoGlosa;
+    private String codigoGlosaAns;
+    private LocalDate dataRecursoGlosa;
+    private String protocoloLoteEnvio;
     private String observacoes;
     private List<GuiaFaturamentoItemDTO> itens;
 
@@ -122,6 +129,13 @@ public class GuiaFaturamentoDTO {
                 .dataEnvioConvenio(guia.getDataEnvioConvenio())
                 .dataPrevisaoPagamento(guia.getDataPrevisaoPagamento())
                 .dataPagamento(guia.getDataPagamento())
+                .valorPago(guia.getValorPago())
+                .valorImpostoRetido(guia.getValorImpostoRetido())
+                .valorGlosado(guia.getValorGlosado())
+                .motivoGlosa(guia.getMotivoGlosa())
+                .codigoGlosaAns(guia.getCodigoGlosaAns())
+                .dataRecursoGlosa(guia.getDataRecursoGlosa())
+                .protocoloLoteEnvio(guia.getProtocoloLoteEnvio())
                 .observacoes(guia.getObservacoes())
                 .itens(itensDto)
                 .build();

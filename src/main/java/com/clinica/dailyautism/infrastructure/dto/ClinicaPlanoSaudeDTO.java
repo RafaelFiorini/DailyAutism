@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -19,6 +21,7 @@ public class ClinicaPlanoSaudeDTO {
     private String operadora;
     private Integer diaCorteEnvio;
     private Integer prazoPagamentoDias;
+    private BigDecimal percentualRetencaoPadrao;
 
     public static ClinicaPlanoSaudeDTO create(ClinicaPlanoSaude cps) {
         if (cps == null) return null;
@@ -31,6 +34,7 @@ public class ClinicaPlanoSaudeDTO {
                 .operadora(cps.getPlanoSaude() != null ? cps.getPlanoSaude().getOperadora() : null)
                 .diaCorteEnvio(cps.getDiaCorteEnvio())
                 .prazoPagamentoDias(cps.getPrazoPagamentoDias() != null ? cps.getPrazoPagamentoDias() : 30)
+                .percentualRetencaoPadrao(cps.getPercentualRetencaoPadrao())
                 .build();
     }
 }

@@ -9,7 +9,9 @@ import {
   XCircle,
   Loader2,
   AlertCircle,
+  AlertTriangle,
   CalendarRange,
+  Layers,
 } from 'lucide-react';
 import { financeiroService } from '../services/financeiroService';
 import type {
@@ -19,6 +21,7 @@ import type {
 } from '../types/financeiro';
 import type { Paciente, PlanoSaudeOption } from '../types/paciente';
 import AssinarGuiaModal from './AssinarGuiaModal';
+import RegistrarGlosaModal from './RegistrarGlosaModal';
 
 interface FaturamentoConveniosTabProps {
   clinicaId: string;
@@ -43,6 +46,15 @@ const STATUS_STYLE: Record<StatusGuiaFaturamento, { label: string; className: st
     className: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   },
   PAGA: { label: 'Recebida / Paga', className: 'bg-purple-50 text-purple-700 border-purple-200' },
+  PAGA_PARCIALMENTE: {
+    label: 'Paga Parcialmente',
+    className: 'bg-orange-50 text-orange-700 border-orange-200',
+  },
+  GLOSADA: { label: 'Glosada', className: 'bg-rose-50 text-rose-700 border-rose-200' },
+  EM_RECURSO_GLOSA: {
+    label: 'Em Recurso de Glosa',
+    className: 'bg-sky-50 text-sky-700 border-sky-200',
+  },
   CANCELADA: { label: 'Cancelada', className: 'bg-red-50 text-red-700 border-red-200' },
 };
 
@@ -83,7 +95,71 @@ export default function FaturamentoConveniosTab({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [despachandoLoteId, setDespachandoLoteId] = useState<string | null>(null);
   const [guiaParaAssinar, setGuiaParaAssinar] = useState<GuiaFaturamento | null>(null);
+  const [guiaParaGlosa, setGuiaParaGlosa] = useState<GuiaFaturamento | null>(null);
+  const [filtroBorderoChave, setFiltroBorderoChave] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const borderosEnviados = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        chave: string;
+        protocolo?: string | null;
+        idPlanoSaude: string;
+        nomePlano: string;
+        dataEnvio?: string | null;
+        guias: GuiaFaturamento[];
+        totalEnviado: number;
+        totalPago: number;
+        totalImposto: number;
+        totalGlosado: number;
+        pendentes: number;
+      }
+    >();
+
+    guias
+      .filter((g) =>
+        ['ENVIADA_CONVENIO', 'PAGA', 'PAGA_PARCIALMENTE', 'GLOSADA', 'EM_RECURSO_GLOSA'].includes(g.status)
+      )
+      .forEach((g) => {
+        const loteRef = g.protocoloLoteEnvio || g.dataEnvioConvenio || 'SEM_DATA';
+        const chave = `${g.idPlanoSaude}|${loteRef}`;
+        const nomePlano =
+          g.nomePlanoSaude ||
+          planos.find((p) => p.idPlanoSaude === g.idPlanoSaude)?.nomePlano ||
+          'Convênio';
+        const entry = map.get(chave) || {
+          chave,
+          protocolo: g.protocoloLoteEnvio,
+          idPlanoSaude: g.idPlanoSaude,
+          nomePlano,
+          dataEnvio: g.dataEnvioConvenio,
+          guias: [],
+          totalEnviado: 0,
+          totalPago: 0,
+          totalImposto: 0,
+          totalGlosado: 0,
+          pendentes: 0,
+        };
+        entry.guias.push(g);
+        entry.totalEnviado += g.valorTotal || 0;
+        entry.totalPago += g.valorPago != null ? g.valorPago : g.status === 'PAGA' ? g.valorTotal || 0 : 0;
+        entry.totalImposto += g.valorImpostoRetido || 0;
+        entry.totalGlosado += g.valorGlosado || 0;
+        if (g.status === 'ENVIADA_CONVENIO') entry.pendentes += 1;
+        map.set(chave, entry);
+      });
+
+    return Array.from(map.values()).sort((a, b) => (b.dataEnvio || '').localeCompare(a.dataEnvio || ''));
+  }, [guias, planos]);
+
+  const guiasExibidas = useMemo(() => {
+    if (!filtroBorderoChave) return guias;
+    return guias.filter((g) => {
+      const loteRef = g.protocoloLoteEnvio || g.dataEnvioConvenio || 'SEM_DATA';
+      return `${g.idPlanoSaude}|${loteRef}` === filtroBorderoChave;
+    });
+  }, [guias, filtroBorderoChave]);
 
   const lotesProntosEnvio = useMemo(() => {
     const map = new Map<
@@ -487,9 +563,79 @@ export default function FaturamentoConveniosTab({
         </div>
       )}
 
+      {/* Borderôs Enviados aos Convênios */}
+      {canManage && borderosEnviados.length > 0 && (
+        <div className="bg-white rounded-2xl border border-indigo-200/80 p-5 space-y-3 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
+                <Layers className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">
+                  Borderôs Enviados aos Convênios ({borderosEnviados.length})
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Clique em um borderô para filtrar suas notas e acompanhar recebimentos, impostos e glosas.
+                </p>
+              </div>
+            </div>
+            {filtroBorderoChave && (
+              <button
+                type="button"
+                onClick={() => setFiltroBorderoChave(null)}
+                className="text-xs font-semibold text-indigo-600 hover:underline"
+              >
+                Mostrar todas as guias
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {borderosEnviados.map((b) => {
+              const ativo = filtroBorderoChave === b.chave;
+              return (
+                <button
+                  key={b.chave}
+                  type="button"
+                  onClick={() => setFiltroBorderoChave(ativo ? null : b.chave)}
+                  className={`text-left p-3.5 rounded-xl border transition space-y-2 ${
+                    ativo
+                      ? 'bg-indigo-50/70 border-indigo-400 ring-2 ring-indigo-200'
+                      : 'bg-gray-50/60 border-gray-200 hover:border-indigo-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-bold text-gray-900 block">
+                        {b.nomePlano} {b.protocolo ? `· ${b.protocolo}` : ''}
+                      </span>
+                      <span className="text-[11px] text-gray-500">
+                        Enviado em {formatDateBR(b.dataEnvio)} · {b.guias.length} nota(s)
+                        {b.pendentes > 0 ? ` · ${b.pendentes} pendente(s)` : ' · Conciliado'}
+                      </span>
+                    </div>
+                    <span className="text-sm font-bold text-indigo-700">{formatBRL(b.totalEnviado)}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-[11px]">
+                    <span className="text-emerald-700 font-medium">Pago: {formatBRL(b.totalPago)}</span>
+                    {b.totalImposto > 0 && (
+                      <span className="text-amber-700 font-medium">Impostos: {formatBRL(b.totalImposto)}</span>
+                    )}
+                    {b.totalGlosado > 0 && (
+                      <span className="text-rose-700 font-semibold">Glosado: {formatBRL(b.totalGlosado)}</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Listagem de Guias de Convênio */}
       <div className="space-y-3">
-        {guias.length === 0 ? (
+        {guiasExibidas.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-2">
             <FileCheck2 className="h-10 w-10 text-gray-300 mx-auto" />
             <p className="text-sm font-semibold text-gray-700">
@@ -499,7 +645,7 @@ export default function FaturamentoConveniosTab({
             </p>
           </div>
         ) : (
-          guias.map((g) => {
+          guiasExibidas.map((g) => {
             const st = STATUS_STYLE[g.status] || STATUS_STYLE.RASCUNHO;
             const isBusy = busyId === g.idGuiaFaturamento;
             return (
@@ -531,10 +677,19 @@ export default function FaturamentoConveniosTab({
                     {g.dataEnvioConvenio && (
                       <p className="text-[11px] text-indigo-700">
                         Enviada em {formatDateBR(g.dataEnvioConvenio)}
+                        {g.protocoloLoteEnvio ? ` · Borderô ${g.protocoloLoteEnvio}` : ''}
                         {g.dataPrevisaoPagamento ? ` · Previsão de pagamento: ${formatDateBR(g.dataPrevisaoPagamento)}` : ''}
                         {g.dataPagamento ? ` · Recebida em ${formatDateBR(g.dataPagamento)}` : ''}
                       </p>
                     )}
+                    {(g.valorGlosado != null && g.valorGlosado > 0) || g.motivoGlosa ? (
+                      <p className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1 inline-block">
+                        <strong>Glosa: {formatBRL(g.valorGlosado)}</strong>
+                        {g.valorImpostoRetido ? ` · Imposto retido: ${formatBRL(g.valorImpostoRetido)}` : ''}
+                        {g.codigoGlosaAns ? ` · Cód. ANS ${g.codigoGlosaAns}` : ''}
+                        {g.motivoGlosa ? ` — ${g.motivoGlosa}` : ''}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="text-right">
@@ -600,7 +755,12 @@ export default function FaturamentoConveniosTab({
                     </button>
                   )}
 
-                  {canManage && (g.status === 'ENVIADA_CONVENIO' || g.status === 'ASSINADA') && (
+                  {canManage &&
+                    (g.status === 'ENVIADA_CONVENIO' ||
+                      g.status === 'ASSINADA' ||
+                      g.status === 'GLOSADA' ||
+                      g.status === 'PAGA_PARCIALMENTE' ||
+                      g.status === 'EM_RECURSO_GLOSA') && (
                     <button
                       type="button"
                       disabled={isBusy}
@@ -615,6 +775,22 @@ export default function FaturamentoConveniosTab({
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Registrar Recebimento
+                    </button>
+                  )}
+
+                  {canManage &&
+                    (g.status === 'ENVIADA_CONVENIO' ||
+                      g.status === 'GLOSADA' ||
+                      g.status === 'PAGA_PARCIALMENTE' ||
+                      g.status === 'EM_RECURSO_GLOSA') && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => setGuiaParaGlosa(g)}
+                      className="px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg flex items-center gap-1"
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      Glosa / Recurso
                     </button>
                   )}
 
@@ -649,6 +825,15 @@ export default function FaturamentoConveniosTab({
         onClose={() => setGuiaParaAssinar(null)}
         onSigned={() => {
           setFeedback({ type: 'ok', text: 'Guia assinada eletronicamente com sucesso!' });
+          onRefresh();
+        }}
+      />
+
+      <RegistrarGlosaModal
+        guia={guiaParaGlosa}
+        onClose={() => setGuiaParaGlosa(null)}
+        onSaved={() => {
+          setFeedback({ type: 'ok', text: 'Situação de glosa/recurso atualizada com sucesso!' });
           onRefresh();
         }}
       />

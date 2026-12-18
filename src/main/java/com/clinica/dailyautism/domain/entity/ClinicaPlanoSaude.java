@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.SQLRestriction;
 
+import java.math.BigDecimal;
+
 @Entity
 @Data
 @Builder
@@ -32,4 +34,8 @@ public class ClinicaPlanoSaude extends BaseEntity {
     /** Prazo em dias após o envio para previsão de pagamento pelo convênio. */
     @Builder.Default
     private Integer prazoPagamentoDias = 30;
+
+    /** Percentual padrão de retenção de impostos na fonte por este convênio (ex: 6.15 para IRRF+CSRF). */
+    @Column(precision = 5, scale = 2)
+    private BigDecimal percentualRetencaoPadrao;
 }

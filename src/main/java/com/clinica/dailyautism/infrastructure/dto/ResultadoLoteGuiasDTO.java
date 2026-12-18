@@ -16,6 +16,7 @@ import java.util.List;
 public class ResultadoLoteGuiasDTO {
     private String idPlanoSaude;
     private String nomePlano;
+    private String protocoloLoteEnvio;
     private int quantidadeGuias;
     private BigDecimal valorTotal;
     private LocalDate dataEnvio;

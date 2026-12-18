@@ -118,6 +118,26 @@ public class FaturamentoConvenioRestResource {
         return ResponseEntity.ok(GuiaFaturamentoDTO.create(faturamentoService.registrarPagamento(id, dto, email)));
     }
 
+    @PatchMapping("/{id}/glosa")
+    @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
+    public ResponseEntity<GuiaFaturamentoDTO> registrarGlosaOuRecurso(
+            @PathVariable String id,
+            @Valid @RequestBody RegistrarGlosaGuiaDTO dto,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String email = currentUser != null ? currentUser.getUsername() : null;
+        return ResponseEntity.ok(GuiaFaturamentoDTO.create(faturamentoService.registrarGlosaOuRecurso(id, dto, email)));
+    }
+
+    @GetMapping("/borderos")
+    @PreAuthorize("hasAuthority('VER_FINANCEIRO')")
+    public ResponseEntity<List<BorderoEnvioDTO>> listarBorderos(
+            @RequestParam(required = false) String clinicaId,
+            @RequestParam(required = false) String planoSaudeId,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String email = currentUser != null ? currentUser.getUsername() : null;
+        return ResponseEntity.ok(faturamentoService.listarBorderos(clinicaId, planoSaudeId, email));
+    }
+
     @PatchMapping("/{id}/cancelar")
     @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
     public ResponseEntity<GuiaFaturamentoDTO> cancelarGuia(

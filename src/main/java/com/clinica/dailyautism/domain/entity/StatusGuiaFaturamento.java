@@ -6,5 +6,8 @@ public enum StatusGuiaFaturamento {
     ASSINADA,
     ENVIADA_CONVENIO,
     PAGA,
+    PAGA_PARCIALMENTE,
+    GLOSADA,
+    EM_RECURSO_GLOSA,
     CANCELADA
 }

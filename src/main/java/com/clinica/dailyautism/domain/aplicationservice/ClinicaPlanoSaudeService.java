@@ -34,6 +34,7 @@ public class ClinicaPlanoSaudeService {
 
         vinculo.setDiaCorteEnvio(dto.getDiaCorteEnvio());
         vinculo.setPrazoPagamentoDias(dto.getPrazoPagamentoDias() != null ? dto.getPrazoPagamentoDias() : 30);
+        vinculo.setPercentualRetencaoPadrao(dto.getPercentualRetencaoPadrao());
         return clinicaPlanoSaudeRepository.save(vinculo);
     }
 
@@ -45,6 +46,7 @@ public class ClinicaPlanoSaudeService {
         if (dto.getPrazoPagamentoDias() != null) {
             vinculo.setPrazoPagamentoDias(dto.getPrazoPagamentoDias());
         }
+        vinculo.setPercentualRetencaoPadrao(dto.getPercentualRetencaoPadrao());
         return clinicaPlanoSaudeRepository.save(vinculo);
     }
 
