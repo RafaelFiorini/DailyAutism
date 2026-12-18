@@ -243,6 +243,80 @@ export interface BorderoEnvio {
   guias: GuiaFaturamento[];
 }
 
+export interface SimularConciliacaoBorderoInput {
+  idClinica?: string;
+  idPlanoSaude?: string;
+  protocoloLoteEnvio?: string;
+  dataEnvioConvenio?: string;
+  idsGuias?: string[];
+  valorRecebido: number;
+  percentualRetencao?: number;
+  tolerancia?: number;
+}
+
+export interface ConfirmarConciliacaoBorderoInput {
+  idsGuiasPagas: string[];
+  idsGuiasGlosadas: string[];
+  aplicarRetencaoImposto: boolean;
+  percentualRetencao?: number;
+  dataPagamento?: string;
+  motivoGlosaPadrao?: string;
+}
+
+export interface GuiaResumoConciliacao {
+  idGuiaFaturamento: string;
+  numeroLoteGuia: string;
+  nomePaciente: string;
+  valorBruto: number;
+  valorImpostoEstimado: number;
+  valorLiquidoEstimado: number;
+  quantidadeSessoes: number;
+  resumoEspecialidades: string;
+}
+
+export interface SugestaoGlosaParcial {
+  especialidade: string;
+  valorUnitario: number;
+  quantidadeSessoesEstimada: number;
+  valorTotalEstimado: number;
+  descricao: string;
+}
+
+export interface CenarioConciliacao {
+  indice: number;
+  exato: boolean;
+  somaNotasPagasBruto: number;
+  somaImpostoRetido: number;
+  somaNotasPagasLiquido: number;
+  somaNotasGlosadasBruto: number;
+  diferencaResidual: number;
+  guiasPagas: GuiaResumoConciliacao[];
+  guiasGlosadas: GuiaResumoConciliacao[];
+  sugestoesGlosaParcial: SugestaoGlosaParcial[];
+}
+
+export interface AnaliseConciliacao {
+  tipo: 'BRUTO' | 'LIQUIDO';
+  titulo: string;
+  resumoDiagnostico: string;
+  semGlosaApenasImposto: boolean;
+  matchExato: boolean;
+  totalImpostoEstimadoSobreTodas: number;
+  totalLiquidoEsperadoSobreTodas: number;
+  cenarios: CenarioConciliacao[];
+}
+
+export interface ResultadoConciliacaoBordero {
+  quantidadeGuiasAnalisadas: number;
+  valorTotalBrutoEnviado: number;
+  valorRecebido: number;
+  diferencaBruta: number;
+  percentualRetencaoUtilizado: number;
+  toleranciaUtilizada: number;
+  visaoBruta: AnaliseConciliacao;
+  visaoLiquida: AnaliseConciliacao;
+}
+
 export interface GerarGuiaFaturamentoInput {
   idClinica?: string;
   idPaciente: string;

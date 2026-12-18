@@ -2,18 +2,21 @@ import api from './api';
 import type {
   BorderoEnvio,
   ClinicaPlanoPrazo,
+  ConfirmarConciliacaoBorderoInput,
   ContratoParticular,
   EnviarLoteGuiasInput,
   GerarGuiaFaturamentoInput,
   GuiaFaturamento,
   PacoteParticular,
   RegistrarGlosaGuiaInput,
+  ResultadoConciliacaoBordero,
   ResultadoLoteGuias,
   SaveClinicaPlanoPrazoInput,
   SaveContratoParticularInput,
   SavePacoteParticularInput,
   SaveTabelaPrecoInput,
   SessaoElegivel,
+  SimularConciliacaoBorderoInput,
   StatusGuiaFaturamento,
   TabelaPreco,
 } from '../types/financeiro';
@@ -201,6 +204,26 @@ export const financeiroService = {
     const { data } = await api.get<BorderoEnvio[]>('/financeiro/guias-convenio/borderos', {
       params,
     });
+    return data;
+  },
+
+  async simularConciliacaoBordero(
+    input: SimularConciliacaoBorderoInput
+  ): Promise<ResultadoConciliacaoBordero> {
+    const { data } = await api.post<ResultadoConciliacaoBordero>(
+      '/financeiro/guias-convenio/conciliar/simular',
+      input
+    );
+    return data;
+  },
+
+  async confirmarConciliacaoBordero(
+    input: ConfirmarConciliacaoBorderoInput
+  ): Promise<GuiaFaturamento[]> {
+    const { data } = await api.post<GuiaFaturamento[]>(
+      '/financeiro/guias-convenio/conciliar/confirmar',
+      input
+    );
     return data;
   },
 

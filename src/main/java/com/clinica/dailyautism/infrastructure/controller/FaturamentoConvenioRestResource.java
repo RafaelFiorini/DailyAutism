@@ -1,5 +1,6 @@
 package com.clinica.dailyautism.infrastructure.controller;
 
+import com.clinica.dailyautism.domain.aplicationservice.ConciliacaoGlosaService;
 import com.clinica.dailyautism.domain.aplicationservice.FaturamentoConvenioService;
 import com.clinica.dailyautism.domain.entity.GuiaFaturamentoConvenio;
 import com.clinica.dailyautism.domain.entity.StatusGuiaFaturamento;
@@ -25,6 +26,7 @@ import java.util.List;
 public class FaturamentoConvenioRestResource {
 
     private final FaturamentoConvenioService faturamentoService;
+    private final ConciliacaoGlosaService conciliacaoGlosaService;
 
     @GetMapping("/sessoes-elegiveis")
     @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
@@ -136,6 +138,24 @@ public class FaturamentoConvenioRestResource {
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         String email = currentUser != null ? currentUser.getUsername() : null;
         return ResponseEntity.ok(faturamentoService.listarBorderos(clinicaId, planoSaudeId, email));
+    }
+
+    @PostMapping("/conciliar/simular")
+    @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
+    public ResponseEntity<ResultadoConciliacaoBorderoDTO> simularConciliacao(
+            @Valid @RequestBody SimularConciliacaoBorderoDTO dto,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String email = currentUser != null ? currentUser.getUsername() : null;
+        return ResponseEntity.ok(conciliacaoGlosaService.simularConciliacao(dto, email));
+    }
+
+    @PostMapping("/conciliar/confirmar")
+    @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
+    public ResponseEntity<List<GuiaFaturamentoDTO>> confirmarConciliacao(
+            @Valid @RequestBody ConfirmarConciliacaoBorderoDTO dto,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String email = currentUser != null ? currentUser.getUsername() : null;
+        return ResponseEntity.ok(conciliacaoGlosaService.confirmarConciliacao(dto, email));
     }
 
     @PatchMapping("/{id}/cancelar")

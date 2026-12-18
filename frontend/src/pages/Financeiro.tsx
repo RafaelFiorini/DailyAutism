@@ -232,6 +232,7 @@ export default function Financeiro() {
           guias={guiasConvenio}
           pacientes={pacientes}
           planos={planos}
+          prazosConvenios={prazosConvenios}
           onRefresh={loadBaseAndData}
         />
       )}

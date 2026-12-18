@@ -12,9 +12,11 @@ import {
   AlertTriangle,
   CalendarRange,
   Layers,
+  Scale,
 } from 'lucide-react';
 import { financeiroService } from '../services/financeiroService';
 import type {
+  ClinicaPlanoPrazo,
   GuiaFaturamento,
   SessaoElegivel,
   StatusGuiaFaturamento,
@@ -22,6 +24,7 @@ import type {
 import type { Paciente, PlanoSaudeOption } from '../types/paciente';
 import AssinarGuiaModal from './AssinarGuiaModal';
 import RegistrarGlosaModal from './RegistrarGlosaModal';
+import ConciliarBorderoModal, { type BorderoParaConciliar } from './ConciliarBorderoModal';
 
 interface FaturamentoConveniosTabProps {
   clinicaId: string;
@@ -31,6 +34,7 @@ interface FaturamentoConveniosTabProps {
   guias: GuiaFaturamento[];
   pacientes: Paciente[];
   planos: PlanoSaudeOption[];
+  prazosConvenios?: ClinicaPlanoPrazo[];
   onRefresh: () => void;
 }
 
@@ -78,6 +82,7 @@ export default function FaturamentoConveniosTab({
   guias,
   pacientes,
   planos,
+  prazosConvenios = [],
   onRefresh,
 }: FaturamentoConveniosTabProps) {
   const [pacienteId, setPacienteId] = useState('');
@@ -96,6 +101,7 @@ export default function FaturamentoConveniosTab({
   const [despachandoLoteId, setDespachandoLoteId] = useState<string | null>(null);
   const [guiaParaAssinar, setGuiaParaAssinar] = useState<GuiaFaturamento | null>(null);
   const [guiaParaGlosa, setGuiaParaGlosa] = useState<GuiaFaturamento | null>(null);
+  const [borderoParaConciliar, setBorderoParaConciliar] = useState<BorderoParaConciliar | null>(null);
   const [filtroBorderoChave, setFiltroBorderoChave] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -594,39 +600,67 @@ export default function FaturamentoConveniosTab({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {borderosEnviados.map((b) => {
               const ativo = filtroBorderoChave === b.chave;
+              const retencaoPadrao =
+                prazosConvenios.find((p) => p.idPlanoSaude === b.idPlanoSaude)?.percentualRetencaoPadrao ?? null;
               return (
-                <button
+                <div
                   key={b.chave}
-                  type="button"
-                  onClick={() => setFiltroBorderoChave(ativo ? null : b.chave)}
-                  className={`text-left p-3.5 rounded-xl border transition space-y-2 ${
+                  className={`p-3.5 rounded-xl border transition space-y-2.5 ${
                     ativo
                       ? 'bg-indigo-50/70 border-indigo-400 ring-2 ring-indigo-200'
                       : 'bg-gray-50/60 border-gray-200 hover:border-indigo-300'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <span className="text-xs font-bold text-gray-900 block">
-                        {b.nomePlano} {b.protocolo ? `· ${b.protocolo}` : ''}
-                      </span>
-                      <span className="text-[11px] text-gray-500">
-                        Enviado em {formatDateBR(b.dataEnvio)} · {b.guias.length} nota(s)
-                        {b.pendentes > 0 ? ` · ${b.pendentes} pendente(s)` : ' · Conciliado'}
-                      </span>
+                  <button
+                    type="button"
+                    onClick={() => setFiltroBorderoChave(ativo ? null : b.chave)}
+                    className="w-full text-left space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-bold text-gray-900 block">
+                          {b.nomePlano} {b.protocolo ? `· ${b.protocolo}` : ''}
+                        </span>
+                        <span className="text-[11px] text-gray-500">
+                          Enviado em {formatDateBR(b.dataEnvio)} · {b.guias.length} nota(s)
+                          {b.pendentes > 0 ? ` · ${b.pendentes} pendente(s)` : ' · Conciliado'}
+                        </span>
+                      </div>
+                      <span className="text-sm font-bold text-indigo-700">{formatBRL(b.totalEnviado)}</span>
                     </div>
-                    <span className="text-sm font-bold text-indigo-700">{formatBRL(b.totalEnviado)}</span>
+                    <div className="flex flex-wrap gap-3 text-[11px]">
+                      <span className="text-emerald-700 font-medium">Pago: {formatBRL(b.totalPago)}</span>
+                      {b.totalImposto > 0 && (
+                        <span className="text-amber-700 font-medium">Impostos: {formatBRL(b.totalImposto)}</span>
+                      )}
+                      {b.totalGlosado > 0 && (
+                        <span className="text-rose-700 font-semibold">Glosado: {formatBRL(b.totalGlosado)}</span>
+                      )}
+                    </div>
+                  </button>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-200/70">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBorderoParaConciliar({
+                          chave: b.chave,
+                          protocolo: b.protocolo,
+                          idPlanoSaude: b.idPlanoSaude,
+                          nomePlano: b.nomePlano,
+                          dataEnvio: b.dataEnvio,
+                          guias: b.guias,
+                          totalEnviado: b.totalEnviado,
+                          percentualRetencaoPadrao: retencaoPadrao,
+                        })
+                      }
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg flex items-center gap-1.5 shadow-xs transition"
+                    >
+                      <Scale className="h-3.5 w-3.5" />
+                      Conciliar / Rastrear Glosas
+                    </button>
                   </div>
-                  <div className="flex flex-wrap gap-3 text-[11px]">
-                    <span className="text-emerald-700 font-medium">Pago: {formatBRL(b.totalPago)}</span>
-                    {b.totalImposto > 0 && (
-                      <span className="text-amber-700 font-medium">Impostos: {formatBRL(b.totalImposto)}</span>
-                    )}
-                    {b.totalGlosado > 0 && (
-                      <span className="text-rose-700 font-semibold">Glosado: {formatBRL(b.totalGlosado)}</span>
-                    )}
-                  </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -834,6 +868,16 @@ export default function FaturamentoConveniosTab({
         onClose={() => setGuiaParaGlosa(null)}
         onSaved={() => {
           setFeedback({ type: 'ok', text: 'Situação de glosa/recurso atualizada com sucesso!' });
+          onRefresh();
+        }}
+      />
+
+      <ConciliarBorderoModal
+        bordero={borderoParaConciliar}
+        clinicaId={clinicaId}
+        onClose={() => setBorderoParaConciliar(null)}
+        onConfirmed={(msg) => {
+          setFeedback({ type: 'ok', text: msg });
           onRefresh();
         }}
       />
