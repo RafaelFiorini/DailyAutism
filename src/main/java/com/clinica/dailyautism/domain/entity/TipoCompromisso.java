@@ -22,4 +22,8 @@ public class TipoCompromisso extends BaseEntity {
     private String nomeTipo;
 
     private String descricaoTipo;
+
+    /** Código TUSS (Tabela 22 ANS) para faturamento TISS (ex: 50000470). */
+    @Column(length = 20)
+    private String codigoTuss;
 }

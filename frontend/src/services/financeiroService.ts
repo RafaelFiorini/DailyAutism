@@ -3,6 +3,7 @@ import type {
   BorderoEnvio,
   ClinicaPlanoPrazo,
   ConfirmarConciliacaoBorderoInput,
+  ConfirmarRetornoTissInput,
   ContratoParticular,
   EnviarLoteGuiasInput,
   GerarGuiaFaturamentoInput,
@@ -10,6 +11,7 @@ import type {
   PacoteParticular,
   RegistrarGlosaGuiaInput,
   ResultadoConciliacaoBordero,
+  ResultadoImportacaoTiss,
   ResultadoLoteGuias,
   SaveClinicaPlanoPrazoInput,
   SaveContratoParticularInput,
@@ -223,6 +225,51 @@ export const financeiroService = {
     const { data } = await api.post<GuiaFaturamento[]>(
       '/financeiro/guias-convenio/conciliar/confirmar',
       input
+    );
+    return data;
+  },
+
+  async simularImportacaoTiss(
+    arquivo: File,
+    clinicaId?: string
+  ): Promise<ResultadoImportacaoTiss> {
+    const formData = new FormData();
+    formData.append('arquivo', arquivo);
+    const { data } = await api.post<ResultadoImportacaoTiss>(
+      '/financeiro/guias-convenio/tiss/retorno/simular',
+      formData,
+      {
+        params: clinicaId ? { clinicaId } : undefined,
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }
+    );
+    return data;
+  },
+
+  async confirmarImportacaoTiss(
+    input: ConfirmarRetornoTissInput
+  ): Promise<GuiaFaturamento[]> {
+    const { data } = await api.post<GuiaFaturamento[]>(
+      '/financeiro/guias-convenio/tiss/retorno/confirmar',
+      input
+    );
+    return data;
+  },
+
+  async downloadXmlTissBordero(idsGuias: string[], numeroLote?: string | null): Promise<Blob> {
+    const { data } = await api.post(
+      '/financeiro/guias-convenio/tiss/envio/xml',
+      { idsGuias, numeroLote: numeroLote || undefined },
+      { responseType: 'blob' }
+    );
+    return data;
+  },
+
+  async downloadPacoteZipBordero(idsGuias: string[], numeroLote?: string | null): Promise<Blob> {
+    const { data } = await api.post(
+      '/financeiro/guias-convenio/tiss/envio/pacote-zip',
+      { idsGuias, numeroLote: numeroLote || undefined },
+      { responseType: 'blob' }
     );
     return data;
   },

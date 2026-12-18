@@ -2,6 +2,8 @@ package com.clinica.dailyautism.infrastructure.controller;
 
 import com.clinica.dailyautism.domain.aplicationservice.ConciliacaoGlosaService;
 import com.clinica.dailyautism.domain.aplicationservice.FaturamentoConvenioService;
+import com.clinica.dailyautism.domain.aplicationservice.TissEnvioService;
+import com.clinica.dailyautism.domain.aplicationservice.TissRetornoService;
 import com.clinica.dailyautism.domain.entity.GuiaFaturamentoConvenio;
 import com.clinica.dailyautism.domain.entity.StatusGuiaFaturamento;
 import com.clinica.dailyautism.infrastructure.dto.*;
@@ -16,7 +18,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -27,6 +31,8 @@ public class FaturamentoConvenioRestResource {
 
     private final FaturamentoConvenioService faturamentoService;
     private final ConciliacaoGlosaService conciliacaoGlosaService;
+    private final TissRetornoService tissRetornoService;
+    private final TissEnvioService tissEnvioService;
 
     @GetMapping("/sessoes-elegiveis")
     @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
@@ -156,6 +162,64 @@ public class FaturamentoConvenioRestResource {
             @AuthenticationPrincipal UserDetailsImpl currentUser) {
         String email = currentUser != null ? currentUser.getUsername() : null;
         return ResponseEntity.ok(conciliacaoGlosaService.confirmarConciliacao(dto, email));
+    }
+
+    @PostMapping(value = "/tiss/retorno/simular", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
+    public ResponseEntity<ResultadoImportacaoTissDTO> simularImportacaoTiss(
+            @RequestParam("arquivo") MultipartFile arquivo,
+            @RequestParam(required = false) String clinicaId,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) throws IOException {
+        String email = currentUser != null ? currentUser.getUsername() : null;
+        return ResponseEntity.ok(
+                tissRetornoService.simularImportacao(
+                        arquivo.getBytes(),
+                        arquivo.getOriginalFilename(),
+                        clinicaId,
+                        email
+                )
+        );
+    }
+
+    @PostMapping("/tiss/retorno/confirmar")
+    @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
+    public ResponseEntity<List<GuiaFaturamentoDTO>> confirmarImportacaoTiss(
+            @Valid @RequestBody ConfirmarRetornoTissDTO dto,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String email = currentUser != null ? currentUser.getUsername() : null;
+        return ResponseEntity.ok(tissRetornoService.confirmarImportacao(dto, email));
+    }
+
+    @PostMapping("/tiss/envio/xml")
+    @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
+    public ResponseEntity<byte[]> exportarXmlTissBordero(
+            @Valid @RequestBody ExportarBorderoDTO dto,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String email = currentUser != null ? currentUser.getUsername() : null;
+        byte[] bytes = tissEnvioService.gerarXmlLoteGuias(dto.getIdsGuias(), dto.getNumeroLote(), email);
+        String nome = (dto.getNumeroLote() != null && !dto.getNumeroLote().isBlank()
+                ? dto.getNumeroLote().replaceAll("[^a-zA-Z0-9._-]", "_")
+                : "lote-tiss") + ".xml";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nome + "\"")
+                .contentType(MediaType.APPLICATION_XML)
+                .body(bytes);
+    }
+
+    @PostMapping("/tiss/envio/pacote-zip")
+    @PreAuthorize("hasAuthority('GERENCIAR_FATURAMENTO_CONVENIO')")
+    public ResponseEntity<byte[]> exportarPacoteZipBordero(
+            @Valid @RequestBody ExportarBorderoDTO dto,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) {
+        String email = currentUser != null ? currentUser.getUsername() : null;
+        byte[] bytes = tissEnvioService.gerarPacoteZipBordero(dto.getIdsGuias(), dto.getNumeroLote(), email);
+        String nome = "bordero-" + (dto.getNumeroLote() != null && !dto.getNumeroLote().isBlank()
+                ? dto.getNumeroLote().replaceAll("[^a-zA-Z0-9._-]", "_")
+                : "convenio") + ".zip";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nome + "\"")
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .body(bytes);
     }
 
     @PatchMapping("/{id}/cancelar")

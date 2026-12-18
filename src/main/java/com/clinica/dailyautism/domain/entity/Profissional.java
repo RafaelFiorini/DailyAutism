@@ -27,6 +27,10 @@ public class Profissional extends BaseEntity {
 
     private String conselhoProf;
 
+    /** Código Brasileiro de Ocupações (CBO) para faturamento TISS (ex: 251510 Psicólogo, 223810 Fono). */
+    @Column(length = 20)
+    private String cbo;
+
     @Column(precision = 12, scale = 2)
     private BigDecimal valorSessaoParticular;
 

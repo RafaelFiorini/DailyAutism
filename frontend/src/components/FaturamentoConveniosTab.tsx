@@ -13,6 +13,8 @@ import {
   CalendarRange,
   Layers,
   Scale,
+  FileCode2,
+  FolderArchive,
 } from 'lucide-react';
 import { financeiroService } from '../services/financeiroService';
 import type {
@@ -25,6 +27,7 @@ import type { Paciente, PlanoSaudeOption } from '../types/paciente';
 import AssinarGuiaModal from './AssinarGuiaModal';
 import RegistrarGlosaModal from './RegistrarGlosaModal';
 import ConciliarBorderoModal, { type BorderoParaConciliar } from './ConciliarBorderoModal';
+import ImportarRetornoTissModal from './ImportarRetornoTissModal';
 
 interface FaturamentoConveniosTabProps {
   clinicaId: string;
@@ -102,6 +105,8 @@ export default function FaturamentoConveniosTab({
   const [guiaParaAssinar, setGuiaParaAssinar] = useState<GuiaFaturamento | null>(null);
   const [guiaParaGlosa, setGuiaParaGlosa] = useState<GuiaFaturamento | null>(null);
   const [borderoParaConciliar, setBorderoParaConciliar] = useState<BorderoParaConciliar | null>(null);
+  const [modalTissRetornoOpen, setModalTissRetornoOpen] = useState(false);
+  const [exportandoBorderoKey, setExportandoBorderoKey] = useState<string | null>(null);
   const [filtroBorderoChave, setFiltroBorderoChave] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -320,6 +325,45 @@ export default function FaturamentoConveniosTab({
     }
   };
 
+  const handleExportarBordero = async (
+    tipo: 'xml' | 'zip',
+    chave: string,
+    idsGuias: string[],
+    protocolo?: string | null
+  ) => {
+    setExportandoBorderoKey(`${tipo}-${chave}`);
+    setFeedback(null);
+    try {
+      const blob =
+        tipo === 'xml'
+          ? await financeiroService.downloadXmlTissBordero(idsGuias, protocolo)
+          : await financeiroService.downloadPacoteZipBordero(idsGuias, protocolo);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const baseName = (protocolo || 'bordero-convenio').replace(/[^a-zA-Z0-9._-]/g, '_');
+      a.download = tipo === 'xml' ? `${baseName}.xml` : `pacote-${baseName}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setFeedback({
+        type: 'ok',
+        text:
+          tipo === 'xml'
+            ? 'Arquivo XML TISS 4.01.00 gerado e baixado com sucesso!'
+            : 'Pacote ZIP (XML TISS + Planilha CSV + PDFs das guias) baixado com sucesso!',
+      });
+    } catch {
+      setFeedback({
+        type: 'err',
+        text: tipo === 'xml' ? 'Erro ao gerar XML TISS do borderô.' : 'Erro ao gerar pacote ZIP do borderô.',
+      });
+    } finally {
+      setExportandoBorderoKey(null);
+    }
+  };
+
   const runAction = async (idGuia: string, fn: () => Promise<unknown>, okText: string) => {
     setBusyId(idGuia);
     setFeedback(null);
@@ -361,14 +405,24 @@ export default function FaturamentoConveniosTab({
       {/* Gerador de Fechamento de Convênio (somente clínica / admin) */}
       {canManage && (
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <CalendarRange className="h-5 w-5 text-indigo-600" />
-            <div>
-              <h3 className="text-base font-bold text-gray-900">Fechar Período e Gerar Guia de Convênio</h3>
-              <p className="text-xs text-gray-500">
-                Consolide atendimentos com status Realizado para gerar o PDF e liberar ao responsável.
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <CalendarRange className="h-5 w-5 text-indigo-600" />
+              <div>
+                <h3 className="text-base font-bold text-gray-900">Fechar Período e Gerar Guia de Convênio</h3>
+                <p className="text-xs text-gray-500">
+                  Consolide atendimentos com status Realizado para gerar o PDF e liberar ao responsável.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setModalTissRetornoOpen(true)}
+              className="px-3.5 py-2 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl flex items-center gap-1.5 transition"
+            >
+              <FileCode2 className="h-4 w-4" />
+              Importar Retorno XML (TISS)
+            </button>
           </div>
 
           <form onSubmit={handleBuscarSessoes} className="grid grid-cols-1 md:grid-cols-5 gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
@@ -639,7 +693,49 @@ export default function FaturamentoConveniosTab({
                     </div>
                   </button>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-200/70">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-200/70">
+                    <button
+                      type="button"
+                      disabled={Boolean(exportandoBorderoKey)}
+                      onClick={() =>
+                        handleExportarBordero(
+                          'xml',
+                          b.chave,
+                          b.guias.map((g) => g.idGuiaFaturamento),
+                          b.protocolo
+                        )
+                      }
+                      className="px-2.5 py-1.5 text-xs font-medium text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg flex items-center gap-1 transition disabled:opacity-50"
+                      title="Baixar arquivo XML no padrão TISS 4.01.00 para subir no portal do convênio"
+                    >
+                      {exportandoBorderoKey === `xml-${b.chave}` ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FileCode2 className="h-3.5 w-3.5" />
+                      )}
+                      XML TISS
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(exportandoBorderoKey)}
+                      onClick={() =>
+                        handleExportarBordero(
+                          'zip',
+                          b.chave,
+                          b.guias.map((g) => g.idGuiaFaturamento),
+                          b.protocolo
+                        )
+                      }
+                      className="px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white hover:bg-gray-100 border border-gray-300 rounded-lg flex items-center gap-1 transition disabled:opacity-50"
+                      title="Baixar pacote ZIP com XML TISS, planilha CSV e todos os PDFs para enviar por e-mail ou portal"
+                    >
+                      {exportandoBorderoKey === `zip-${b.chave}` ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FolderArchive className="h-3.5 w-3.5" />
+                      )}
+                      Pacote ZIP
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -877,6 +973,16 @@ export default function FaturamentoConveniosTab({
         clinicaId={clinicaId}
         onClose={() => setBorderoParaConciliar(null)}
         onConfirmed={(msg) => {
+          setFeedback({ type: 'ok', text: msg });
+          onRefresh();
+        }}
+      />
+
+      <ImportarRetornoTissModal
+        isOpen={modalTissRetornoOpen}
+        clinicaId={clinicaId}
+        onClose={() => setModalTissRetornoOpen(false)}
+        onImported={(msg) => {
           setFeedback({ type: 'ok', text: msg });
           onRefresh();
         }}

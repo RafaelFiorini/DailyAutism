@@ -31,4 +31,12 @@ public class Clinica extends BaseEntity {
     private String whatsappClinica;
 
     private String emailClinica;
+
+    /** Código CNES (7 dígitos) exigido no padrão TISS da ANS. */
+    @Column(length = 20)
+    private String cnes;
+
+    /** Código padrão do prestador na operadora (opcional para TISS). */
+    @Column(length = 40)
+    private String codigoOperadora;
 }

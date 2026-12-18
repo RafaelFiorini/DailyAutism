@@ -317,6 +317,55 @@ export interface ResultadoConciliacaoBordero {
   visaoLiquida: AnaliseConciliacao;
 }
 
+export interface ItemRetornoTiss {
+  numeroGuiaPrestador?: string | null;
+  numeroGuiaOperadora?: string | null;
+  numeroCarteirinha?: string | null;
+  nomeBeneficiario?: string | null;
+  valorInformado: number;
+  valorLiberado: number;
+  valorGlosa: number;
+  codigoGlosaAns?: string | null;
+  descricaoGlosaAns?: string | null;
+  statusSugerido: StatusGuiaFaturamento;
+  casada: boolean;
+  criterioMatch?: string | null;
+  idGuiaFaturamento?: string | null;
+  numeroLoteGuiaSistema?: string | null;
+  nomePacienteSistema?: string | null;
+  valorTotalSistema?: number | null;
+}
+
+export interface ResultadoImportacaoTiss {
+  nomeArquivo?: string | null;
+  versaoTiss?: string | null;
+  registroAnsOperadora?: string | null;
+  nomeOperadora?: string | null;
+  numeroLote?: string | null;
+  numeroProtocolo?: string | null;
+  dataPagamento?: string | null;
+  valorTotalInformado: number;
+  valorTotalProcessado: number;
+  valorTotalLiberado: number;
+  valorTotalGlosado: number;
+  quantidadeGuiasXml: number;
+  quantidadeCasadas: number;
+  quantidadeNaoEncontradas: number;
+  itens: ItemRetornoTiss[];
+}
+
+export interface ConfirmarRetornoTissInput {
+  dataPagamento?: string;
+  itens: {
+    idGuiaFaturamento: string;
+    status: StatusGuiaFaturamento;
+    valorPago?: number;
+    valorGlosado?: number;
+    codigoGlosaAns?: string;
+    motivoGlosa?: string;
+  }[];
+}
+
 export interface GerarGuiaFaturamentoInput {
   idClinica?: string;
   idPaciente: string;
