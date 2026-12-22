@@ -56,7 +56,7 @@ services:
     container_name: dailyautism_frontend_prod
     restart: always
     ports:
-      - "80:80"
+      - "127.0.0.1:8081:80"
     depends_on:
       - backend
     networks:
